@@ -17,3 +17,4 @@ public class OtpRequest {
         this.email = email;
     }
 }
+
