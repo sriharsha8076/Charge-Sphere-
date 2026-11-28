@@ -13,4 +13,4 @@ docker_hub_username = "sriharsha8076"
 # Sensitive — override via environment or CLI:
 #   export TF_VAR_db_password="123456"
 #   export TF_VAR_jwt_secret="ev_charging_soa_secret_key_super_secure_32_bytes_long_12345"
-#   export TF_VAR_smtp_app_password="xdpa sltr esgr xtgw"
+#   export TF_VAR_smtp_app_password="your-16char-app-password"
