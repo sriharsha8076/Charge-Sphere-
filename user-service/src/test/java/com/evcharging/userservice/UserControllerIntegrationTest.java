@@ -4,20 +4,29 @@ import com.evcharging.userservice.entity.User;
 import com.evcharging.userservice.entity.Vehicle;
 import com.evcharging.userservice.repository.UserRepository;
 import com.evcharging.userservice.repository.VehicleRepository;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Integration tests for User Service REST API using AssertJ assertions.
@@ -40,6 +49,9 @@ class UserControllerIntegrationTest {
     @Autowired
     private VehicleRepository vehicleRepository;
 
+    @MockBean
+    private JavaMailSender mailSender;
+
     private String baseUrl;
 
     @BeforeEach
@@ -47,6 +59,7 @@ class UserControllerIntegrationTest {
         baseUrl = "http://localhost:" + port + "/users";
         vehicleRepository.deleteAll();
         userRepository.deleteAll();
+        when(mailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage((Session) null));
     }
 
     // ─── Registration ───────────────────────────────────────────────────────
@@ -122,6 +135,75 @@ class UserControllerIntegrationTest {
         assertThat(response.getBody()).containsIgnoringCase("email");
     }
 
+    @Test
+    @DisplayName("POST /users/send-otp & /users/register — full OTP registration and login flow")
+    void sendOtpAndRegister_fullEndToEndFlow() throws Exception {
+        // 1. Request OTP
+        ResponseEntity<Map> otpResp = restTemplate.postForEntity(
+                baseUrl + "/send-otp", Map.of("email", "otpuser@test.com"), Map.class
+        );
+        assertThat(otpResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(otpResp.getBody()).containsKey("message");
+
+        // Extract 6-digit OTP from captured MimeMessage subject
+        ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(captor.capture());
+        String subject = captor.getValue().getSubject();
+        Matcher matcher = Pattern.compile("\\b(\\d{6})\\b").matcher(subject);
+        assertThat(matcher.find()).isTrue();
+        String otpCode = matcher.group(1);
+
+        // 2. Register with valid OTP
+        Map<String, String> registerPayload = Map.of(
+                "username", "otpuser",
+                "email", "otpuser@test.com",
+                "password", "password123",
+                "fullName", "OTP Verified User",
+                "otp", otpCode
+        );
+        ResponseEntity<Map> regResp = restTemplate.postForEntity(
+                baseUrl + "/register", registerPayload, Map.class
+        );
+        assertThat(regResp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(regResp.getBody())
+                .isNotNull()
+                .containsEntry("username", "otpuser")
+                .containsEntry("role", "ROLE_USER")
+                .containsKey("token");
+
+        // 3. Verify auto-created default vehicle
+        Number userId = (Number) regResp.getBody().get("id");
+        assertThat(vehicleRepository.findByUserId(userId.longValue())).hasSize(1);
+
+        // 4. Login with the newly registered credentials
+        ResponseEntity<Map> loginResp = restTemplate.postForEntity(
+                baseUrl + "/login",
+                Map.of("username", "otpuser", "password", "password123"),
+                Map.class
+        );
+        assertThat(loginResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(loginResp.getBody()).containsKey("token");
+    }
+
+    @Test
+    @DisplayName("POST /users/register — rejects invalid OTP code")
+    void register_rejectInvalidOtp() {
+        Map<String, String> payload = Map.of(
+                "username", "badotpuser",
+                "email", "badotp@test.com",
+                "password", "password123",
+                "fullName", "Bad OTP User",
+                "otp", "000000"
+        );
+
+        ResponseEntity<String> response = restTemplate.postForEntity(
+                baseUrl + "/register", payload, String.class
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).containsIgnoringCase("OTP");
+    }
+
     // ─── Login ──────────────────────────────────────────────────────────────
 
     @Test
@@ -186,9 +268,7 @@ class UserControllerIntegrationTest {
         Map<String, Object> vehiclePayload = Map.of(
                 "model", "BYD Atto 3",
                 "batteryCapacityKwh", 60.48,
-                "registrationNumber", "AP16 BQ 1234",
-                "connectorType", "CCS2 Type 2",
-                "maxChargingRateKw", 80.0
+                "registrationNumber", "AP16 BQ 1234"
         );
 
         ResponseEntity<Map> response = restTemplate.postForEntity(
