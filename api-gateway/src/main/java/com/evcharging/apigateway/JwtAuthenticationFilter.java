@@ -55,7 +55,10 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/users/send-otp",
             "/users/refresh",
             "/actuator/health",
-            "/actuator/info"
+            "/actuator/info",
+            "/swagger-ui",
+            "/webjars/",
+            "/v3/api-docs"
     );
 
     @Override

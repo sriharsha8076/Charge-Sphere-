@@ -95,6 +95,7 @@ JWT_SECRET=your_64char_secret_key
 | URL | Purpose |
 |---|---|
 | `http://<EC2-IP>` | React Frontend (port 80 via Nginx) |
+| `http://<EC2-IP>:8080/swagger-ui.html` | Unified Swagger UI / OpenAPI Docs (all 6 services) |
 | `http://<EC2-IP>:8080` | API Gateway |
 | `http://<EC2-IP>:8761` | Eureka Dashboard |
 

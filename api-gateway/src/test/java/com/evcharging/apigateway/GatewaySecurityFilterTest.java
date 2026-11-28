@@ -59,7 +59,10 @@ class GatewaySecurityFilterTest {
     @Test
     @DisplayName("JwtAuthenticationFilter — allows public endpoints including /users/send-otp without token")
     void filter_allowsPublicPathsWithoutToken() {
-        for (String publicPath : new String[]{"/users/login", "/users/register", "/users/send-otp", "/actuator/health"}) {
+        for (String publicPath : new String[]{
+                "/users/login", "/users/register", "/users/send-otp",
+                "/actuator/health", "/swagger-ui.html", "/webjars/swagger-ui/index.html", "/v3/api-docs/user-service"
+        }) {
             MockServerWebExchange exchange = MockServerWebExchange.from(
                     MockServerHttpRequest.post(publicPath).build()
             );

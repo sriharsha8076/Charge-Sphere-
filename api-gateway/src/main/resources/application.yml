@@ -85,6 +85,69 @@ spring:
                 name: notification-service-cb
                 fallbackUri: forward:/fallback/notification-service
 
+        # ─── OpenAPI v3 Docs Routes (Swagger UI Aggregation) ───────────────────
+        - id: openapi-user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/v3/api-docs/user-service
+          filters:
+            - RewritePath=/v3/api-docs/user-service, /v3/api-docs
+
+        - id: openapi-station-service
+          uri: lb://station-service
+          predicates:
+            - Path=/v3/api-docs/station-service
+          filters:
+            - RewritePath=/v3/api-docs/station-service, /v3/api-docs
+
+        - id: openapi-grid-service
+          uri: lb://grid-service
+          predicates:
+            - Path=/v3/api-docs/grid-service
+          filters:
+            - RewritePath=/v3/api-docs/grid-service, /v3/api-docs
+
+        - id: openapi-load-balancer-service
+          uri: lb://load-balancer-service
+          predicates:
+            - Path=/v3/api-docs/load-balancer-service
+          filters:
+            - RewritePath=/v3/api-docs/load-balancer-service, /v3/api-docs
+
+        - id: openapi-charging-service
+          uri: lb://charging-service
+          predicates:
+            - Path=/v3/api-docs/charging-service
+          filters:
+            - RewritePath=/v3/api-docs/charging-service, /v3/api-docs
+
+        - id: openapi-notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/v3/api-docs/notification-service
+          filters:
+            - RewritePath=/v3/api-docs/notification-service, /v3/api-docs
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    urlsPrimaryName: "1. User Service (Auth & OTP)"
+    urls:
+      - name: "1. User Service (Auth & OTP)"
+        url: /v3/api-docs/user-service
+      - name: "2. Station Service (Stations & Ports)"
+        url: /v3/api-docs/station-service
+      - name: "3. Grid Service (Grid Zones & Load)"
+        url: /v3/api-docs/grid-service
+      - name: "4. Load Balancer Service (Smart Allocation)"
+        url: /v3/api-docs/load-balancer-service
+      - name: "5. Charging Service (Sessions & Billing)"
+        url: /v3/api-docs/charging-service
+      - name: "6. Notification Service (Alerts)"
+        url: /v3/api-docs/notification-service
+
 eureka:
   client:
     service-url:

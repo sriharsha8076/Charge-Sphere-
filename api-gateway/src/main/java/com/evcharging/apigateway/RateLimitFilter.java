@@ -49,6 +49,11 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        String path = exchange.getRequest().getURI().getPath();
+        if (path.startsWith("/swagger-ui") || path.startsWith("/webjars/") || path.startsWith("/v3/api-docs")) {
+            return chain.filter(exchange);
+        }
+
         String principal = resolvePrincipal(exchange);
         long now = System.currentTimeMillis() / 1000; // current second bucket
 
