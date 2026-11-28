@@ -29,3 +29,8 @@ jwt:
   secret: ev_charging_soa_secret_key_super_secure_32_bytes_long_12345
   expiration: 86400000
   refresh-expiration: 604800000
+
+management:
+  health:
+    mail:
+      enabled: false
