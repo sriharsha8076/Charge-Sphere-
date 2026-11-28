@@ -92,6 +92,10 @@ eureka:
 
 # Resilience4j Circuit Breaker Configuration (top-level, not under spring.cloud)
 resilience4j:
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 10s
   circuitbreaker:
     instances:
       user-service-cb:
