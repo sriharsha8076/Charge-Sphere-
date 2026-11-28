@@ -60,7 +60,18 @@ docker compose down
 .\build-and-push.ps1 -HubUser "your_dockerhub_username" -EC2IP "your_ec2_public_ip"
 ```
 
-This builds all Spring Boot JARs + the React frontend (with the EC2 IP baked into the Vite build) and pushes every image to Docker Hub.
+This builds all Spring Boot JARs + the React frontend (with relative Nginx reverse-proxy routing — no EC2 IP hardcoded) and pushes every image to Docker Hub.
+
+### Infrastructure Provisioning (Terraform IaC)
+
+Provision AWS EC2, Security Groups (ports 22, 80, 8080, 8761), and automatic Docker bootstrap via Terraform:
+
+```bash
+cd terraform
+terraform init
+terraform plan
+terraform apply
+```
 
 ### Step 2 — Deploy on EC2
 
@@ -87,7 +98,7 @@ JWT_SECRET=your_64char_secret_key
 | `http://<EC2-IP>:8080` | API Gateway |
 | `http://<EC2-IP>:8761` | Eureka Dashboard |
 
-> ⚠️ **AWS Learner Lab:** EC2 gets a new public IP every time the lab restarts (no Elastic IP). Re-run `build-and-push.ps1` with the new IP to rebuild the frontend image, then `docker compose pull frontend && docker compose up -d frontend` on EC2.
+> ⚠️ **AWS Learner Lab:** EC2 gets a new public IP every time the lab restarts. Because the frontend uses relative Nginx reverse-proxy paths (`/users`, `/stations`, `/grid`, `/sessions`, `/load-balancer`, `/notifications`), **no rebuild is needed** when the IP changes — simply ensure your Security Group allows access and your containers are running (`docker compose -f docker-compose.prod.yml up -d`).
 
 ---
 
@@ -224,9 +235,29 @@ sequenceDiagram
 | **Rate limiting** | Token bucket: 10 requests/sec per IP |
 | **Circuit breakers** | Resilience4j on every downstream route with graceful 503 fallbacks |
 | **CORS** | Configured in `CorsConfig.java` at gateway level |
+| **Email OTP** | 6-digit SMTP verification code (`spring-boot-starter-mail`) with 5-min expiry on sign-up |
 
-Public (no JWT required): `POST /users/login`, `POST /users/register`  
+Public (no JWT required): `POST /users/login`, `POST /users/register`, `POST /users/send-otp`  
 Everything else requires a valid `Authorization: Bearer <token>` header.
+
+---
+
+## 🧪 Automated Testing (JUnit 5, AssertJ, Spring Boot Test)
+
+| Service | Test Class | Coverage Focus |
+|---|---|---|
+| `api-gateway` | `GatewaySecurityFilterTest` | JWT validation, public path whitelist (`/users/send-otp`), 401 handling, 503 circuit-breaker fallback |
+| `user-service` | `JwtUtilTest`, `UserControllerIntegrationTest` | JWT claims/expiry + H2 integration tests for SMTP OTP send/verify, registration, login, vehicles |
+| `station-service` | `StationControllerIntegrationTest` | Full CRUD lifecycle & port availability using AssertJ + H2 |
+| `charging-service` | `ChargingSessionIntegrationTest` | Start/stop lifecycle, duplicate active session rejection, billing |
+| `grid-service` | `GridControllerTest` | `@WebMvcTest` MockMvc validation for zone load thresholds (`NORMAL`, `HIGH_LOAD`, `OVERLOADED`) |
+| `load-balancer-service` | `LoadBalancerServiceTest`, `ServiceContractTest` | Smart scoring algorithm + `MockRestServiceServer` downstream JSON contract verification |
+| `notification-service` | `NotificationControllerIntegrationTest` | Notification dispatch, user filtering, read-state updates |
+
+Run tests per service:
+```bash
+cd <service-directory> && mvn test
+```
 
 ---
 
@@ -235,7 +266,8 @@ Everything else requires a valid `Authorization: Bearer <token>` header.
 ### User Service — `/users/**`
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/users/register` | Register new user (returns JWT) |
+| `POST` | `/users/send-otp` | Generate & send 6-digit SMTP email OTP |
+| `POST` | `/users/register` | Verify OTP & register new user (returns JWT) |
 | `POST` | `/users/login` | Login (returns access + refresh tokens) |
 | `GET` | `/users/{id}` | Get user profile |
 | `GET` | `/users/{userId}/vehicles` | List registered vehicles |
@@ -294,7 +326,7 @@ Everything else requires a valid `Authorization: Bearer <token>` header.
 SOA PROJECT/
 ├── api-gateway/               # Spring Cloud Gateway + JWT Filter + Circuit Breakers
 ├── service-registry/          # Netflix Eureka Server
-├── user-service/              # Auth, BCrypt, JWT, Vehicles
+├── user-service/              # Auth, BCrypt, JWT, SMTP OTP, Vehicles
 ├── station-service/           # Stations, Ports, Availability
 ├── charging-service/          # Session Lifecycle & Billing
 ├── grid-service/              # Zone Monitoring & Load Simulation
@@ -303,6 +335,9 @@ SOA PROJECT/
 ├── frontend/                  # React 18 + Vite + Nginx (Docker)
 │   ├── Dockerfile.frontend
 │   └── nginx.conf
+├── terraform/                 # AWS Infrastructure as Code (EC2, SG, bootstrap)
+│   ├── main.tf
+│   └── terraform.tfvars.example
 ├── database/
 │   ├── schema.sql             # PostgreSQL DDL (5 zones, 5 stations, 24 ports)
 │   └── data.sql               # Seed data
