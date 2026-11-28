@@ -134,7 +134,7 @@ public class EmailOtpService {
                 <div class="content">
                   <p class="lead">Use the following One-Time Password (OTP) to complete your account registration:</p>
                   <div class="otp-box">
-                    <div class="otp-code">%s</div>
+                    <div class="otp-code">{{OTP}}</div>
                   </div>
                   <p class="note">
                     &#9201; This verification code expires in <strong>5 minutes</strong>.<br>
@@ -147,7 +147,7 @@ public class EmailOtpService {
               </div>
             </body>
             </html>
-            """.formatted(otp);
+            """.replace("{{OTP}}", otp);
     }
 }
 
