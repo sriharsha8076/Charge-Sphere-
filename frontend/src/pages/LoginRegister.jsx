@@ -31,6 +31,19 @@ export default function LoginRegister({ onLoginSuccess }) {
 
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
+  const extractErrorMessage = (err, fallback) => {
+    const data = err.response?.data;
+    if (data?.message) return data.message;
+    if (data?.error) return data.error;
+    if (typeof data === 'string') {
+      if (data.trim().startsWith('<')) {
+        return 'Service temporarily unavailable. Please wait a moment and try again.';
+      }
+      return data;
+    }
+    return fallback;
+  };
+
   const handleSendOtp = async () => {
     if (!formData.email || !formData.email.includes('@')) {
       setError('Please enter a valid email address first.');
@@ -45,11 +58,7 @@ export default function LoginRegister({ onLoginSuccess }) {
       setOtpCooldown(60);
       setSuccess(`Verification OTP sent to ${formData.email}! Please check your inbox.`);
     } catch (err) {
-      const errMsg =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        (typeof err.response?.data === 'string' ? err.response?.data : null);
-      setError(errMsg || 'Failed to send OTP. Please verify your email.');
+      setError(extractErrorMessage(err, 'Failed to send OTP. Please verify your email.'));
     } finally {
       setSendingOtp(false);
     }
@@ -78,11 +87,7 @@ export default function LoginRegister({ onLoginSuccess }) {
         navigate('/');
       }
     } catch (err) {
-      const errMsg =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        (typeof err.response?.data === 'string' ? err.response?.data : null);
-      setError(errMsg || 'Unable to connect. Please try again.');
+      setError(extractErrorMessage(err, 'Unable to connect. Please try again.'));
     } finally {
       setLoading(false);
     }
