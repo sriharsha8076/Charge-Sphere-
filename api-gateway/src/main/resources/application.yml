@@ -18,6 +18,8 @@ spring:
       # NFR-PERF01: 10 requests/second per user/IP enforced at gateway level
 
       # Explicit route definitions — no wildcard catch-alls
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin RETAIN_FIRST
       routes:
         # ─── User Service ──────────────────────────────────────────────────────
         - id: user-service
